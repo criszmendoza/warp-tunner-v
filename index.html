@@ -1,0 +1,1709 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>WarpTuner</title>
+  <style>
+    :root {
+      --void: #0a0b0d;
+      --plating: #1a1d22;
+      --metal-mid: #2a2d32;
+      --metal-light: #3d4249;
+      --rime: #8a8f98;
+      --candle: #c5c9cf;
+      --blood-dark: #4a0a0f;
+      --blood: #8b1530;
+      --blood-glow: #c41e3a;
+      --pure: #f0f1f3;
+      --inert: #5c6270;
+      --warn: #c9a227;
+      --tuned: #3d8b5a;
+      --space-1: 0.35rem;
+      --space-2: 0.65rem;
+      --space-3: 1rem;
+      --space-4: 1.5rem;
+      --orn: 1px;
+      --font-ui: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", "Consolas", monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { font-size: 16px; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: var(--font-ui);
+      color: var(--candle);
+      background:
+        radial-gradient(ellipse 120% 80% at 50% -30%, rgba(196, 30, 58, 0.07), transparent 55%),
+        var(--void);
+      line-height: 1.45;
+    }
+
+    /* Ornamental frame */
+    .forge-shell {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: var(--space-3);
+      padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+      position: relative;
+    }
+
+    .forge-shell::before,
+    .forge-shell::after {
+      content: "";
+      position: fixed;
+      pointer-events: none;
+      left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg,
+        transparent,
+        var(--blood-dark) 15%,
+        var(--blood-glow) 50%,
+        var(--blood-dark) 85%,
+        transparent);
+      opacity: 0.35;
+      z-index: 10;
+    }
+    .forge-shell::before { top: 0; }
+    .forge-shell::after { bottom: 0; opacity: 0.2; }
+
+    header.title-block {
+      text-align: center;
+      padding: var(--space-4) var(--space-2);
+      margin-bottom: var(--space-3);
+      border: var(--orn) solid var(--metal-light);
+      background:
+        linear-gradient(180deg, var(--plating) 0%, var(--void) 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.04),
+        inset 0 -1px 0 rgba(0,0,0,0.5),
+        0 4px 24px rgba(0,0,0,0.45);
+      clip-path: polygon(
+        0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)
+      );
+      position: relative;
+    }
+
+    header.title-block h1 {
+      margin: 0;
+      font-size: clamp(1.5rem, 5vw, 2rem);
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      font-weight: 700;
+      color: var(--pure);
+      text-shadow: 0 0 28px rgba(196, 30, 58, 0.25);
+    }
+
+    header.title-block .rune {
+      margin-top: var(--space-2);
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.42em;
+      color: var(--rime);
+      opacity: 0.7;
+    }
+
+    .tablist {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      justify-content: center;
+      margin-bottom: var(--space-4);
+      padding: 0;
+      list-style: none;
+    }
+
+    .tablist button {
+      min-height: 44px;
+      padding: var(--space-2) var(--space-3);
+      font-family: var(--font-ui);
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--rime);
+      background: var(--plating);
+      border: var(--orn) solid var(--metal-mid);
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+      clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    }
+
+    .tablist button:hover {
+      color: var(--candle);
+      border-color: var(--metal-light);
+    }
+
+    .tablist button[aria-selected="true"] {
+      color: var(--pure);
+      background: linear-gradient(180deg, var(--blood-dark), var(--plating));
+      border-color: var(--blood);
+      box-shadow: 0 0 0 1px rgba(196, 30, 58, 0.25);
+    }
+
+    .panel {
+      display: none;
+      border: var(--orn) solid var(--metal-mid);
+      background: var(--plating);
+      padding: var(--space-4);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03);
+    }
+
+    .panel.active { display: block; }
+
+    .panel h2 {
+      margin: 0 0 var(--space-3);
+      font-size: 0.75rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--blood-glow);
+      font-weight: 700;
+    }
+
+    fieldset.group {
+      border: var(--orn) solid var(--metal-light);
+      margin: 0 0 var(--space-3);
+      padding: var(--space-3);
+      background: rgba(0,0,0,0.2);
+    }
+
+    fieldset.group legend {
+      padding: 0 var(--space-2);
+      font-size: 0.7rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--rime);
+    }
+
+    label.row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      margin-bottom: var(--space-2);
+      font-size: 0.9rem;
+      flex-wrap: wrap;
+    }
+
+    label.row:last-child { margin-bottom: 0; }
+
+    select, input[type="number"], input[type="range"] {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      color: var(--pure);
+      background: var(--void);
+      border: var(--orn) solid var(--metal-light);
+      padding: var(--space-2);
+      min-height: 40px;
+    }
+
+    select { flex: 1; min-width: 160px; }
+
+    input[type="number"] { width: 5rem; text-align: center; }
+
+    input[type="range"] {
+      flex: 1;
+      min-width: 120px;
+      height: 8px;
+      accent-color: var(--blood-glow);
+      padding: 0;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      margin-top: var(--space-3);
+    }
+
+    button.primary,
+    button.ghost {
+      min-height: 44px;
+      padding: var(--space-2) var(--space-3);
+      font-family: var(--font-ui);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      border: var(--orn) solid var(--metal-light);
+    }
+
+    button.primary {
+      background: linear-gradient(180deg, var(--blood), var(--blood-dark));
+      color: var(--pure);
+      border-color: var(--blood-glow);
+    }
+
+    button.primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.ghost {
+      background: transparent;
+      color: var(--candle);
+    }
+
+    .readout {
+      font-family: var(--font-mono);
+      font-size: clamp(2rem, 10vw, 3.25rem);
+      font-weight: 700;
+      text-align: center;
+      color: var(--pure);
+      margin: var(--space-3) 0;
+      text-shadow: 0 0 20px rgba(196, 30, 58, 0.15);
+    }
+
+    .readout small {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 400;
+      color: var(--rime);
+      margin-top: var(--space-1);
+    }
+
+    .meter-wrap {
+      height: 14px;
+      background: var(--void);
+      border: var(--orn) solid var(--metal-mid);
+      position: relative;
+      margin: var(--space-3) 0;
+      overflow: hidden;
+    }
+
+    .meter-center {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--pure);
+      transform: translateX(-50%);
+      opacity: 0.4;
+      z-index: 2;
+    }
+
+    .meter-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 50%;
+      transform-origin: left center;
+      transform: scaleX(0);
+      background: linear-gradient(90deg, var(--blood-glow), var(--warn), var(--tuned));
+      opacity: 0.85;
+      transition: transform 0.06s linear;
+    }
+
+    .meter-fill.negative {
+      transform-origin: right center;
+      left: 0;
+      width: 50%;
+    }
+
+    .strings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+      gap: var(--space-2);
+      margin-top: var(--space-3);
+    }
+
+    .string-cell {
+      border: var(--orn) solid var(--metal-mid);
+      padding: var(--space-2);
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      background: var(--void);
+      min-height: 72px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      transition: border-color 0.12s, box-shadow 0.12s;
+    }
+
+    .string-cell .nm { font-size: 1.1rem; color: var(--pure); }
+    .string-cell .hz { font-size: 0.65rem; color: var(--inert); margin-top: 4px; }
+
+    .string-cell.active {
+      border-color: var(--blood-glow);
+      box-shadow: 0 0 12px rgba(196, 30, 58, 0.2);
+    }
+
+    .string-cell.tuned { border-color: var(--tuned); }
+    .string-cell.warn { border-color: var(--warn); }
+    .string-cell.bad { border-color: var(--blood-glow); }
+
+    .status-msg {
+      font-size: 0.85rem;
+      color: var(--warn);
+      margin-top: var(--space-2);
+      min-height: 1.3em;
+    }
+
+    .status-msg.error { color: var(--blood-glow); }
+
+    .status-msg.ok { color: var(--tuned); }
+
+    .field-hint {
+      font-size: 0.75rem;
+      color: var(--inert);
+      margin: 0 0 var(--space-2);
+      line-height: 1.45;
+    }
+
+    .tablist button:focus-visible,
+    button.primary:focus-visible,
+    button.ghost:focus-visible {
+      outline: 2px solid var(--blood-glow);
+      outline-offset: 2px;
+    }
+
+    .bpm-dial:focus-visible {
+      outline-offset: 2px;
+    }
+
+    .metro-display {
+      font-family: var(--font-mono);
+      font-size: 2rem;
+      text-align: center;
+      color: var(--pure);
+      margin: var(--space-3) 0;
+    }
+
+    .metro-display span { color: var(--rime); font-size: 1rem; }
+
+    .chord-main {
+      font-family: var(--font-mono);
+      font-size: clamp(2.5rem, 12vw, 4rem);
+      font-weight: 700;
+      text-align: center;
+      color: var(--pure);
+      margin: var(--space-3) 0;
+    }
+
+    .confidence-bar {
+      height: 8px;
+      background: var(--void);
+      border: var(--orn) solid var(--metal-mid);
+      margin-bottom: var(--space-3);
+      overflow: hidden;
+    }
+
+    .confidence-bar > div {
+      height: 100%;
+      background: linear-gradient(90deg, var(--blood-dark), var(--blood-glow));
+      width: 0%;
+      transition: width 0.1s ease-out;
+    }
+
+    .variants {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .variants li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: var(--space-2);
+      border-bottom: var(--orn) solid var(--metal-mid);
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+    }
+
+    .variants li:last-child { border-bottom: none; }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--inert);
+      margin-top: var(--space-3);
+      line-height: 1.5;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .bpm-dial-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-2);
+      margin: var(--space-3) 0 var(--space-4);
+    }
+
+    .bpm-dial {
+      position: relative;
+      width: min(200px, 72vw);
+      height: min(200px, 72vw);
+      min-width: 168px;
+      min-height: 168px;
+      touch-action: none;
+      cursor: grab;
+      border-radius: 50%;
+      outline: none;
+      box-shadow:
+        0 0 0 1px rgba(196, 30, 58, 0.2),
+        inset 0 2px 12px rgba(0,0,0,0.45),
+        0 4px 20px rgba(0,0,0,0.35);
+      background: radial-gradient(circle at 35% 25%, rgba(255,255,255,0.06), transparent 45%),
+        var(--void);
+      border: var(--orn) solid var(--metal-mid);
+    }
+
+    .bpm-dial:focus-visible {
+      box-shadow:
+        0 0 0 2px var(--void),
+        0 0 0 4px var(--blood-glow),
+        inset 0 2px 12px rgba(0,0,0,0.45);
+    }
+
+    .bpm-dial:active,
+    .bpm-dial.dragging {
+      cursor: grabbing;
+      box-shadow:
+        0 0 0 1px rgba(196, 30, 58, 0.45),
+        inset 0 2px 16px rgba(0,0,0,0.55),
+        0 2px 10px rgba(196, 30, 58, 0.12);
+    }
+
+    .bpm-dial svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .bpm-dial-track {
+      fill: none;
+      stroke: var(--metal-mid);
+      stroke-width: 10;
+      stroke-linecap: round;
+    }
+
+    .bpm-dial-track-active {
+      fill: none;
+      stroke: url(#bpmDialGrad);
+      stroke-width: 10;
+      stroke-linecap: round;
+    }
+
+    .bpm-dial-needle {
+      stroke: var(--pure);
+      stroke-width: 3;
+      stroke-linecap: round;
+      filter: drop-shadow(0 0 4px rgba(196, 30, 58, 0.35));
+    }
+
+    .bpm-dial-hub {
+      fill: var(--plating);
+      stroke: var(--blood);
+      stroke-width: 1;
+    }
+
+    .bpm-dial-readout-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.15;
+      margin-top: -0.25rem;
+    }
+
+    .bpm-dial-label {
+      font-family: var(--font-mono);
+      font-size: clamp(1.35rem, 5.5vw, 1.75rem);
+      font-weight: 700;
+      color: var(--pure);
+      letter-spacing: 0.04em;
+    }
+
+    .bpm-dial-sub {
+      font-size: 0.6rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--rime);
+    }
+
+    .tuner-gauge-wrap {
+      display: flex;
+      justify-content: center;
+      margin: var(--space-3) 0;
+    }
+
+    .tuner-gauge {
+      width: min(260px, 88vw);
+      max-width: 100%;
+    }
+
+    .tuner-gauge svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .tuner-gauge-arc-bg {
+      fill: none;
+      stroke: var(--void);
+      stroke-width: 12;
+    }
+
+    .tuner-gauge-arc {
+      fill: none;
+      stroke-width: 12;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.06s linear;
+    }
+
+    .tuner-gauge-needle {
+      stroke: var(--pure);
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      filter: drop-shadow(0 0 3px rgba(196, 30, 58, 0.25));
+      transition: transform 0.06s linear;
+    }
+
+    .tuner-gauge-center {
+      fill: var(--plating);
+      stroke: var(--metal-light);
+      stroke-width: 1;
+    }
+
+    @media (min-width: 640px) {
+      .forge-shell { padding: var(--space-4); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .meter-fill,
+      .tuner-gauge-arc,
+      .tuner-gauge-needle,
+      .confidence-bar > div,
+      .string-cell {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="forge-shell">
+    <header class="title-block">
+      <h1>WarpTuner</h1>
+      <p class="rune">// FORGE · MEASURE · STRIKE //</p>
+    </header>
+            
+    <nav aria-label="Secciones">
+      <ul class="tablist" role="tablist" id="main-tablist">
+        <li role="presentation">
+          <button type="button" role="tab" id="tab-tuner" aria-selected="true" aria-controls="panel-tuner">Afinador</button>
+        </li>
+        <li role="presentation">
+          <button type="button" role="tab" id="tab-metro" aria-selected="false" aria-controls="panel-metro">Metrónomo</button>
+        </li>
+        <li role="presentation">
+          <button type="button" role="tab" id="tab-chords" aria-selected="false" aria-controls="panel-chords">Acordes</button>
+        </li>
+      </ul>
+    </nav>
+
+    <main>
+      <section id="panel-tuner" class="panel active" role="tabpanel" aria-labelledby="tab-tuner">
+        <h2>Cromático</h2>
+        <fieldset class="group">
+          <legend>Entrada</legend>
+          <p class="field-hint">Usa HTTPS o <code style="font-size:0.85em">localhost</code>. El navegador pedirá permiso para el micrófono una vez.</p>
+          <div class="btn-row">
+            <button type="button" class="primary" id="btn-mic-tuner" aria-describedby="tuner-msg">Activar micrófono</button>
+            <button type="button" class="ghost" id="btn-stop-tuner" disabled aria-label="Detener el afinador y liberar el micrófono">Detener</button>
+          </div>
+          <p id="tuner-msg" class="status-msg" role="status" aria-live="polite"></p>
+        </fieldset>
+        <fieldset class="group">
+          <legend>Afinación</legend>
+          <label class="row">
+            <span>Preset</span>
+            <select id="preset-select" aria-label="Preset de afinación"></select>
+          </label>
+        </fieldset>
+        <div class="readout" id="tuner-readout" aria-live="polite">—<small>Nota · cents</small></div>
+        <div class="tuner-gauge-wrap" aria-hidden="true">
+          <div class="tuner-gauge" id="tuner-gauge">
+            <svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="tunerArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="var(--blood-glow)"/>
+                  <stop offset="50%" stop-color="var(--warn)"/>
+                  <stop offset="100%" stop-color="var(--tuned)"/>
+                </linearGradient>
+              </defs>
+              <path class="tuner-gauge-arc-bg" id="tuner-arc-bg" d="" />
+              <path class="tuner-gauge-arc" id="tuner-arc" d="" stroke="url(#tunerArcGrad)" stroke-dasharray="0 999" stroke-dashoffset="0" />
+              <g id="tuner-needle-g" transform="translate(100,100)">
+                <line class="tuner-gauge-needle" x1="0" y1="0" x2="0" y2="-72" />
+              </g>
+              <circle class="tuner-gauge-center" cx="100" cy="100" r="6" />
+            </svg>
+          </div>
+        </div>
+        <div class="meter-wrap" aria-hidden="true">
+          <div class="meter-center"></div>
+          <div class="meter-fill" id="meter-fill"></div>
+        </div>
+        <p style="text-align:center;font-family:var(--font-mono);font-size:0.8rem;color:var(--rime)" id="cents-label">Desviación: — cents</p>
+        <div class="strings-grid" id="strings-grid" aria-label="Cuerdas de la guitarra"></div>
+      </section>
+
+      <section id="panel-metro" class="panel" role="tabpanel" aria-labelledby="tab-metro" hidden>
+        <h2>Pulsos</h2>
+        <div class="metro-display" id="metro-display">—<span> BPM · compás</span></div>
+        <fieldset class="group">
+          <legend>Tempo</legend>
+          <div class="bpm-dial-wrap">
+            <div class="bpm-dial" id="bpm-dial" role="slider" aria-valuemin="40" aria-valuemax="240" aria-valuenow="100" aria-label="BPM" tabindex="0">
+              <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                  <linearGradient id="bpmDialGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="var(--blood-dark)"/>
+                    <stop offset="50%" stop-color="var(--blood-glow)"/>
+                    <stop offset="100%" stop-color="var(--tuned)"/>
+                  </linearGradient>
+                </defs>
+                <path class="bpm-dial-track" id="bpm-dial-track" d="" />
+                <path class="bpm-dial-track-active" id="bpm-dial-track-active" d="" />
+                <g id="bpm-dial-needle-g" transform="translate(100,100)">
+                  <line class="bpm-dial-needle" x1="0" y1="0" x2="0" y2="-68" />
+                </g>
+                <circle class="bpm-dial-hub" cx="100" cy="100" r="10" />
+              </svg>
+            </div>
+            <div class="bpm-dial-readout-stack">
+              <span class="bpm-dial-label" id="bpm-dial-readout">100</span>
+              <span class="bpm-dial-sub">BPM</span>
+            </div>
+          </div>
+          <label class="row">
+            <span>BPM</span>
+            <input type="range" id="metro-bpm" class="visually-hidden" min="40" max="240" value="100" aria-label="BPM (deslizador)" tabindex="-1">
+            <input type="number" id="metro-bpm-num" min="40" max="240" value="100" aria-label="BPM numérico">
+          </label>
+          <div class="btn-row">
+            <button type="button" class="ghost" id="btn-tap">Tap tempo</button>
+            <button type="button" class="primary" id="btn-metro-toggle" aria-pressed="false" aria-label="Iniciar metrónomo">Iniciar</button>
+          </div>
+        </fieldset>
+        <fieldset class="group">
+          <legend>Compás</legend>
+          <label class="row">
+            <span>Medida</span>
+            <select id="metro-sig" aria-label="Compás">
+              <option value="2">2/4</option>
+              <option value="3">3/4</option>
+              <option value="4" selected>4/4</option>
+              <option value="6">6/8</option>
+            </select>
+          </label>
+        </fieldset>
+        <fieldset class="group">
+          <legend>Aceleración</legend>
+          <label class="row">
+            <span>BPM inicial</span>
+            <input type="number" id="metro-bpm-start" min="40" max="240" value="80">
+          </label>
+          <label class="row">
+            <span>BPM final</span>
+            <input type="number" id="metro-bpm-end" min="40" max="240" value="120">
+          </label>
+          <label class="row">
+            <span>Subir cada N compases</span>
+            <input type="number" id="metro-bars-step" min="1" max="32" value="4">
+          </label>
+          <label class="row">
+            <span>Δ BPM por paso</span>
+            <input type="number" id="metro-bpm-delta" min="1" max="20" value="2">
+          </label>
+          <label class="row">
+            <span><input type="checkbox" id="metro-accel-on"> Activar rampa</span>
+          </label>
+        </fieldset>
+        <fieldset class="group">
+          <legend>Silencios aleatorios</legend>
+          <label class="row">
+            <span>Prob. omitir click (%)</span>
+            <input type="range" id="metro-skip" min="0" max="100" value="0" aria-label="Porcentaje silencio">
+            <span id="metro-skip-val" style="min-width:2.5rem;font-family:var(--font-mono)">0%</span>
+          </label>
+        </fieldset>
+        <p class="hint">La rampa sube el BPM desde el valor inicial al final en pasos de Δ cada N compases. Desactiva la rampa para usar solo el BPM del deslizador.</p>
+      </section>
+
+      <section id="panel-chords" class="panel" role="tabpanel" aria-labelledby="tab-chords" hidden>
+        <h2>Reconocimiento</h2>
+        <fieldset class="group">
+          <legend>Entrada</legend>
+          <p class="field-hint">Mismo permiso que el afinador: si ya lo concediste, se reutiliza sin volver a preguntar.</p>
+          <div class="btn-row">
+            <button type="button" class="primary" id="btn-mic-chords" aria-describedby="chords-msg">Activar micrófono</button>
+            <button type="button" class="ghost" id="btn-stop-chords" disabled aria-label="Detener reconocimiento de acordes">Detener</button>
+          </div>
+          <p id="chords-msg" class="status-msg" role="status" aria-live="polite"></p>
+        </fieldset>
+        <div class="confidence-bar" aria-hidden="true"><div id="conf-bar"></div></div>
+        <div class="chord-main" id="chord-main" aria-live="polite">—</div>
+        <h2 style="margin-top:var(--space-4)">Variantes</h2>
+        <ul class="variants" id="chord-variants"></ul>
+        <p class="hint">Detección por croma; ruido y voicings afectan el resultado. La confianza resume la claridad relativa.</p>
+      </section>
+    </main>
+  </div>
+
+  <script>
+(function () {
+  'use strict';
+
+  const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+  const PRESETS = {
+    standard: { name: 'Standard (EADGBE)', notes: [40, 45, 50, 55, 59, 64] },
+    dropD:    { name: 'Drop D',             notes: [38, 45, 50, 55, 59, 64] },
+    openG:    { name: 'Open G',             notes: [38, 43, 50, 55, 59, 62] },
+    dadgad:   { name: 'DADGAD',             notes: [38, 45, 50, 55, 57, 62] },
+    dropC:    { name: 'Drop C',             notes: [36, 43, 48, 53, 57, 62] },
+    openE:    { name: 'Open E',             notes: [40, 47, 52, 56, 59, 64] }
+  };
+
+  const A4 = 440;
+
+  function midiToFreq(m) {
+    return A4 * Math.pow(2, (m - 69) / 12);
+  }
+
+  function freqToMidi(f) {
+    return 69 + 12 * Math.log2(f / A4);
+  }
+
+  function noteLabelFromMidi(m, useSharp) {
+    const rounded = Math.round(m);
+    const name = NOTE_NAMES[(rounded + 1200) % 12];
+    const oct = Math.floor(rounded / 12) - 1;
+    return name + oct;
+  }
+
+  function centsDiff(freq, targetMidi) {
+    const t = midiToFreq(targetMidi);
+    return 1200 * Math.log2(freq / t);
+  }
+
+  function autoCorrelatePitch(buf, sampleRate) {
+    const n = buf.length;
+    let rms = 0;
+    for (let i = 0; i < n; i++) rms += buf[i] * buf[i];
+    rms = Math.sqrt(rms / n);
+    if (rms < 0.007) return { freq: -1, rms };
+
+    const minF = 75;
+    const maxF = 1200;
+    let minLag = Math.max(2, Math.floor(sampleRate / maxF));
+    let maxLag = Math.min(Math.floor(n / 2), Math.floor(sampleRate / minF));
+
+    let bestLag = -1;
+    let best = 0;
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      let sum = 0;
+      for (let i = 0; i < n - lag; i++)
+        sum += buf[i] * buf[i + lag];
+      if (sum > best) {
+        best = sum;
+        bestLag = lag;
+      }
+    }
+    if (bestLag < 0 || best < 1e-6) return { freq: -1, rms };
+
+    let peak = bestLag;
+    if (bestLag > minLag && bestLag < maxLag) {
+      const c0 = corrAt(buf, bestLag - 1);
+      const c1 = corrAt(buf, bestLag);
+      const c2 = corrAt(buf, bestLag + 1);
+      const denom = c0 - 2 * c1 + c2;
+      if (Math.abs(denom) > 1e-12)
+        peak = bestLag + 0.5 * (c0 - c2) / denom;
+    }
+    const freq = sampleRate / peak;
+    if (freq < minF || freq > maxF) return { freq: -1, rms };
+    return { freq, rms };
+
+    function corrAt(lag) {
+      let s = 0;
+      for (let i_ = 0; i_ < n - lag; i_++) s += buf[i_] * buf[i_ + lag];
+      return s;
+    }
+  }
+
+  /* --- Audio engine (shared) --- */
+  let audioCtx = null;
+  let micStream = null;
+  let micSource = null;
+  let analyser = null;
+  let tunerWantsMic = false;
+  let chordsWantsMic = false;
+  let tunerRAF = null;
+  let chordRAF = null;
+  const timeBuffer = new Float32Array(8192);
+
+  function getAudioContext() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+    }
+    return audioCtx;
+  }
+
+  async function ensureAudioRunning() {
+    const ctx = getAudioContext();
+    if (ctx.state === 'suspended') await ctx.resume();
+    return ctx;
+  }
+
+  function ensureAnalyser() {
+    const ctx = getAudioContext();
+    if (!analyser) {
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 4096;
+      analyser.smoothingTimeConstant = 0.65;
+      analyser.minDecibels = -90;
+      analyser.maxDecibels = -10;
+    }
+    return analyser;
+  }
+
+  async function ensureMicPipeline() {
+    const ctx = await ensureAudioRunning();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error('Tu navegador no permite acceso al micrófono desde este contexto.');
+    }
+    if (!micStream) {
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+    }
+    if (!micSource) {
+      micSource = ctx.createMediaStreamSource(micStream);
+      micSource.connect(ensureAnalyser());
+    }
+  }
+
+  function micFriendlyError(e) {
+    const name = e && e.name;
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError')
+      return 'Permiso denegado. Permite el micrófono en la barra del navegador (icono de candado o micrófono) e inténtalo de nuevo.';
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError')
+      return 'No se detectó ningún micrófono. Conecta uno o revisa la configuración del sistema.';
+    if (name === 'NotReadableError' || name === 'TrackStartError')
+      return 'El micrófono está en uso por otra aplicación. Ciérrala o elige otro dispositivo de entrada.';
+    if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError')
+      return 'El micrófono no admite la configuración pedida. Prueba con otro dispositivo.';
+    if (e && e.message) return e.message;
+    return 'No se pudo acceder al micrófono. Usa HTTPS o localhost.';
+  }
+
+  function teardownMicIfIdle() {
+    if (tunerWantsMic || chordsWantsMic) return;
+    if (micSource) {
+      try { micSource.disconnect(); } catch (e) {}
+      micSource = null;
+    }
+    if (micStream) {
+      micStream.getTracks().forEach(t => t.stop());
+      micStream = null;
+    }
+  }
+
+  /* --- Tabs --- */
+  const panels = {
+    tuner: document.getElementById('panel-tuner'),
+    metro: document.getElementById('panel-metro'),
+    chords: document.getElementById('panel-chords')
+  };
+  const tabs = {
+    tuner: document.getElementById('tab-tuner'),
+    metro: document.getElementById('tab-metro'),
+    chords: document.getElementById('tab-chords')
+  };
+
+  function showTab(name) {
+    Object.keys(panels).forEach(k => {
+      const p = panels[k];
+      const t = tabs[k];
+      const on = k === name;
+      p.classList.toggle('active', on);
+      p.hidden = !on;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+    });
+    try {
+      localStorage.setItem('warpTunerTab', name);
+    } catch (err) {}
+    if (name !== 'tuner' && tunerRAF) {
+      cancelAnimationFrame(tunerRAF);
+      tunerRAF = null;
+    }
+    if (name !== 'chords' && chordRAF) {
+      cancelAnimationFrame(chordRAF);
+      chordRAF = null;
+    }
+    if (name === 'tuner' && tunerWantsMic && !tunerRAF && btnStopTuner && !btnStopTuner.disabled) {
+      tunerRAF = requestAnimationFrame(tunerFrame);
+    }
+    if (name === 'chords' && chordsWantsMic && !chordRAF && btnStopChords && !btnStopChords.disabled) {
+      chordRAF = requestAnimationFrame(chordFrame);
+    }
+  }
+
+  Object.keys(tabs).forEach(k => {
+    tabs[k].addEventListener('click', () => showTab(k));
+  });
+
+  document.getElementById('main-tablist').addEventListener('keydown', (e) => {
+    const order = ['tuner', 'metro', 'chords'];
+    const idx = order.findIndex(k => document.activeElement === tabs[k]);
+    if (idx < 0) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const next = (idx + (e.key === 'ArrowRight' ? 1 : -1) + order.length) % order.length;
+      showTab(order[next]);
+      tabs[order[next]].focus();
+    }
+  });
+
+  /* --- Preset UI --- */
+  const presetSelect = document.getElementById('preset-select');
+  Object.keys(PRESETS).forEach(key => {
+    const o = document.createElement('option');
+    o.value = key;
+    o.textContent = PRESETS[key].name;
+    presetSelect.appendChild(o);
+  });
+
+  const stringsGrid = document.getElementById('strings-grid');
+  const stringEls = [];
+
+  function rebuildStringsGrid() {
+    stringsGrid.innerHTML = '';
+    stringEls.length = 0;
+    const key = presetSelect.value;
+    const notes = PRESETS[key].notes;
+    const labels = ['6ª', '5ª', '4ª', '3ª', '2ª', '1ª'];
+    for (let i = 0; i < 6; i++) {
+      const midi = notes[i];
+      const el = document.createElement('div');
+      el.className = 'string-cell';
+      el.dataset.index = String(i);
+      el.innerHTML = '<div class="nm">' + noteLabelFromMidi(midi) + '</div><div class="hz">' + labels[i] + ' · ' + midiToFreq(midi).toFixed(1) + ' Hz</div>';
+      stringsGrid.appendChild(el);
+      stringEls.push(el);
+    }
+  }
+
+  presetSelect.addEventListener('change', rebuildStringsGrid);
+  rebuildStringsGrid();
+
+  /* --- Tuner loop --- */
+  const btnMicTuner = document.getElementById('btn-mic-tuner');
+  const btnStopTuner = document.getElementById('btn-stop-tuner');
+  const tunerMsg = document.getElementById('tuner-msg');
+  const tunerReadout = document.getElementById('tuner-readout');
+  const meterFill = document.getElementById('meter-fill');
+  const centsLabel = document.getElementById('cents-label');
+  const tunerNeedleG = document.getElementById('tuner-needle-g');
+  const tunerArc = document.getElementById('tuner-arc');
+  const tunerArcBg = document.getElementById('tuner-arc-bg');
+  let tunerArcLen = 0;
+  (function initTunerGaugePaths() {
+    const d = 'M 22 100 A 78 78 0 0 1 178 100';
+    tunerArcBg.setAttribute('d', d);
+    tunerArc.setAttribute('d', d);
+    tunerArcLen = tunerArc.getTotalLength();
+    tunerArc.style.strokeDasharray = String(tunerArcLen);
+    tunerArc.style.strokeDashoffset = String(tunerArcLen);
+    tunerNeedleG.setAttribute('transform', 'translate(100,100) rotate(270)');
+  })();
+
+  function updateTunerGauge(clampedCents) {
+    if (!tunerNeedleG || !tunerArcLen) return;
+    if (clampedCents == null || Number.isNaN(clampedCents)) {
+      tunerNeedleG.setAttribute('transform', 'translate(100,100) rotate(270)');
+      tunerArc.style.strokeDashoffset = String(tunerArcLen);
+      return;
+    }
+    const c = Math.max(-50, Math.min(50, clampedCents));
+    let svgAngle;
+    if (c <= 0) {
+      const u = (c + 50) / 50;
+      svgAngle = 180 - u * 270;
+    } else {
+      const u = c / 50;
+      svgAngle = -90 + u * 90;
+    }
+    tunerNeedleG.setAttribute('transform', 'translate(100,100) rotate(' + (svgAngle + 90) + ')');
+    const t = (c + 50) / 100;
+    tunerArc.style.strokeDashoffset = String(tunerArcLen * (1 - t));
+  }
+
+  const CENTS_OK = 10;
+  const CENTS_WARN = 25;
+
+  function nearestStringIndex(freq, notes) {
+    if (freq <= 0) return 0;
+    let best = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < 6; i++) {
+      const d = Math.abs(centsDiff(freq, notes[i]));
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  function tunerFrame() {
+    const an = ensureAnalyser();
+    const n = an.fftSize;
+    an.getFloatTimeDomainData(timeBuffer);
+    const ctx = getAudioContext();
+    const { freq, rms } = autoCorrelatePitch(timeBuffer.subarray(0, n), ctx.sampleRate);
+    const key = presetSelect.value;
+    const notes = PRESETS[key].notes;
+
+    stringEls.forEach((el, i) => {
+      el.classList.remove('active', 'tuned', 'warn', 'bad');
+    });
+
+    if (freq < 0) {
+      tunerReadout.innerHTML = '—<small>Nota · cents</small>';
+      centsLabel.textContent = 'Desviación: — cents';
+      meterFill.style.transform = 'scaleX(0)';
+      meterFill.classList.remove('negative');
+      updateTunerGauge(null);
+      tunerRAF = requestAnimationFrame(tunerFrame);
+      return;
+    }
+
+    const midiFloat = freqToMidi(freq);
+    const noteName = NOTE_NAMES[(Math.round(midiFloat) + 1200) % 12];
+    const near = nearestStringIndex(freq, notes);
+    const targetMidi = notes[near];
+    const cents = centsDiff(freq, targetMidi);
+
+    stringEls.forEach((el, i) => {
+      const cm = Math.abs(centsDiff(freq, notes[i]));
+      if (i === near) el.classList.add('active');
+      if (cm <= CENTS_OK) el.classList.add('tuned');
+      else if (cm <= CENTS_WARN) el.classList.add('warn');
+      else el.classList.add('bad');
+    });
+
+    const sign = cents >= 0 ? '+' : '';
+    tunerReadout.innerHTML = noteName + '<small>detectada · ref. cuerda ' + (6 - near) + 'ª</small>';
+    centsLabel.textContent = 'Desviación respecto a ' + noteLabelFromMidi(targetMidi) + ': ' + sign + cents.toFixed(1) + ' cents';
+
+    const clamped = Math.max(-50, Math.min(50, cents));
+    const norm = Math.abs(clamped) / 50;
+    if (clamped >= 0) {
+      meterFill.classList.remove('negative');
+      meterFill.style.left = '50%';
+      meterFill.style.width = '50%';
+      meterFill.style.transformOrigin = 'left center';
+      meterFill.style.transform = 'scaleX(' + norm + ')';
+    } else {
+      meterFill.classList.add('negative');
+      meterFill.style.left = '0';
+      meterFill.style.width = '50%';
+      meterFill.style.transformOrigin = 'right center';
+      meterFill.style.transform = 'scaleX(' + norm + ')';
+    }
+
+    const g = Math.min(1, Math.max(0, 1 - Math.abs(cents) / 35));
+    const r = Math.min(1, Math.abs(cents) / 35);
+    meterFill.style.background = 'linear-gradient(90deg, rgb(' + Math.round(196 + 30 * r) + ',' + Math.round(30 + 80 * g) + ',' + Math.round(58 + 40 * g) + '), rgb(' + Math.round(61 + 100 * g) + ',' + Math.round(139 + 80 * g) + ', 90))';
+
+    updateTunerGauge(clamped);
+
+    tunerRAF = requestAnimationFrame(tunerFrame);
+  }
+
+  const LABEL_MIC_ON = 'Activar micrófono';
+
+  btnMicTuner.addEventListener('click', async () => {
+    tunerMsg.textContent = '';
+    tunerMsg.classList.remove('error', 'ok');
+    btnMicTuner.disabled = true;
+    btnMicTuner.setAttribute('aria-busy', 'true');
+    btnMicTuner.textContent = 'Conectando…';
+    try {
+      tunerWantsMic = true;
+      await ensureMicPipeline();
+      await ensureAudioRunning();
+      if (tunerRAF) cancelAnimationFrame(tunerRAF);
+      tunerRAF = requestAnimationFrame(tunerFrame);
+      btnMicTuner.textContent = LABEL_MIC_ON;
+      btnMicTuner.disabled = true;
+      btnMicTuner.removeAttribute('aria-busy');
+      btnStopTuner.disabled = false;
+      tunerMsg.textContent = 'Micrófono activo. Pulsa Detener cuando termines.';
+      tunerMsg.classList.add('ok');
+    } catch (e) {
+      tunerWantsMic = false;
+      teardownMicIfIdle();
+      btnMicTuner.textContent = LABEL_MIC_ON;
+      btnMicTuner.disabled = false;
+      btnMicTuner.removeAttribute('aria-busy');
+      tunerMsg.textContent = micFriendlyError(e);
+      tunerMsg.classList.add('error');
+    }
+  });
+
+  btnStopTuner.addEventListener('click', () => {
+    if (tunerRAF) {
+      cancelAnimationFrame(tunerRAF);
+      tunerRAF = null;
+    }
+    tunerWantsMic = false;
+    teardownMicIfIdle();
+    btnMicTuner.disabled = false;
+    btnMicTuner.textContent = LABEL_MIC_ON;
+    btnMicTuner.removeAttribute('aria-busy');
+    btnStopTuner.disabled = true;
+    tunerMsg.textContent = '';
+    tunerMsg.classList.remove('error', 'ok');
+    tunerReadout.innerHTML = '—<small>Nota · cents</small>';
+    centsLabel.textContent = 'Desviación: — cents';
+    meterFill.style.transform = 'scaleX(0)';
+    stringEls.forEach(el => el.classList.remove('active', 'tuned', 'warn', 'bad'));
+    updateTunerGauge(null);
+  });
+
+  /* --- Metronome --- */
+  const metroDisplay = document.getElementById('metro-display');
+  const metroBpm = document.getElementById('metro-bpm');
+  const metroBpmNum = document.getElementById('metro-bpm-num');
+  const metroSig = document.getElementById('metro-sig');
+  const metroToggle = document.getElementById('btn-metro-toggle');
+  const btnTap = document.getElementById('btn-tap');
+  const metroSkip = document.getElementById('metro-skip');
+  const metroSkipVal = document.getElementById('metro-skip-val');
+  const metroAccelOn = document.getElementById('metro-accel-on');
+  const metroBpmStart = document.getElementById('metro-bpm-start');
+  const metroBpmEnd = document.getElementById('metro-bpm-end');
+  const metroBarsStep = document.getElementById('metro-bars-step');
+  const metroBpmDelta = document.getElementById('metro-bpm-delta');
+
+  const bpmDialEl = document.getElementById('bpm-dial');
+  const bpmDialNeedleG = document.getElementById('bpm-dial-needle-g');
+  const bpmDialReadout = document.getElementById('bpm-dial-readout');
+  const bpmDialTrack = document.getElementById('bpm-dial-track');
+  const bpmDialTrackActive = document.getElementById('bpm-dial-track-active');
+  let bpmDialArcLen = 0;
+
+  function polarDial(cx, cy, r, deg) {
+    const a = (deg * Math.PI) / 180;
+    return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+  }
+
+  function initBpmDialSvg() {
+    const cx = 100, cy = 100, r = 78;
+    const s = polarDial(cx, cy, r, 135);
+    const e = polarDial(cx, cy, r, 405);
+    const dArc = 'M ' + s.x + ' ' + s.y + ' A ' + r + ' ' + r + ' 0 1 1 ' + e.x + ' ' + e.y;
+    bpmDialTrack.setAttribute('d', dArc);
+    bpmDialTrackActive.setAttribute('d', dArc);
+    bpmDialArcLen = bpmDialTrackActive.getTotalLength();
+    bpmDialTrackActive.style.strokeDasharray = String(bpmDialArcLen);
+    bpmDialTrackActive.style.strokeDashoffset = String(bpmDialArcLen);
+  }
+  initBpmDialSvg();
+
+  let metroRunning = false;
+  let metroInterval = null;
+  let nextNoteTime = 0;
+  let currentBeat = 0;
+  let taps = [];
+  let metroCurrentBpm = 100;
+
+  function beatsPerBar() {
+    return parseInt(metroSig.value, 10);
+  }
+
+  function dialBpmValue() {
+    if (metroAccelOn.checked)
+      return clamp(parseInt(metroBpmStart.value, 10) || 80, 40, 240);
+    return clamp(parseInt(metroBpm.value, 10) || 100, 40, 240);
+  }
+
+  function updateBpmDialVisual() {
+    const bpm = dialBpmValue();
+    bpmDialReadout.textContent = String(bpm);
+    bpmDialEl.setAttribute('aria-valuenow', String(bpm));
+    bpmDialEl.setAttribute('aria-valuetext', metroAccelOn.checked ? bpm + ' BPM, inicial de rampa' : bpm + ' BPM');
+    const t = (bpm - 40) / 200;
+    const rot = 225 + t * 270;
+    bpmDialNeedleG.setAttribute('transform', 'translate(100,100) rotate(' + rot + ')');
+    if (bpmDialArcLen) {
+      bpmDialTrackActive.style.strokeDashoffset = String(bpmDialArcLen * (1 - t));
+    }
+  }
+
+  function setBpmFromUi(v) {
+    v = clamp(Math.round(Number(v)), 40, 240);
+    if (metroAccelOn.checked) {
+      metroBpmStart.value = v;
+      syncBpmFromInputs();
+    } else {
+      metroBpm.value = v;
+      metroBpmNum.value = v;
+      metroCurrentBpm = v;
+      updateMetroDisplay();
+      updateBpmDialVisual();
+    }
+  }
+
+  function bpmPointerToBpm(clientX, clientY) {
+    const rect = bpmDialEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let phi = Math.atan2(clientY - cy, clientX - cx) * 180 / Math.PI;
+    if (phi < 0) phi += 360;
+    let t;
+    if (phi >= 135) t = (phi - 135) / 270;
+    else if (phi <= 45) t = (phi + 225) / 270;
+    else return null;
+    return Math.round(40 + t * 200);
+  }
+
+  let bpmDialPointerId = null;
+  bpmDialEl.addEventListener('pointerdown', (e) => {
+    if (e.button != null && e.button !== 0) return;
+    e.preventDefault();
+    bpmDialEl.focus();
+    bpmDialEl.classList.add('dragging');
+    bpmDialPointerId = e.pointerId;
+    try {
+      bpmDialEl.setPointerCapture(e.pointerId);
+    } catch (err) {}
+    const bpm = bpmPointerToBpm(e.clientX, e.clientY);
+    if (bpm != null) setBpmFromUi(bpm);
+  });
+
+  bpmDialEl.addEventListener('pointermove', (e) => {
+    if (bpmDialPointerId == null || e.pointerId !== bpmDialPointerId) return;
+    const bpm = bpmPointerToBpm(e.clientX, e.clientY);
+    if (bpm != null) setBpmFromUi(bpm);
+  });
+
+  function endBpmDialDrag(e) {
+    if (bpmDialPointerId == null || e.pointerId !== bpmDialPointerId) return;
+    bpmDialEl.classList.remove('dragging');
+    try {
+      bpmDialEl.releasePointerCapture(bpmDialPointerId);
+    } catch (err) {}
+    bpmDialPointerId = null;
+  }
+  bpmDialEl.addEventListener('pointerup', endBpmDialDrag);
+  bpmDialEl.addEventListener('pointercancel', endBpmDialDrag);
+
+  bpmDialEl.addEventListener('keydown', (e) => {
+    let delta = 0;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') delta = 1;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') delta = -1;
+    else if (e.key === 'PageUp') delta = 10;
+    else if (e.key === 'PageDown') delta = -10;
+    else if (e.key === 'Home') {
+      e.preventDefault();
+      setBpmFromUi(40);
+      return;
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setBpmFromUi(240);
+      return;
+    } else return;
+    e.preventDefault();
+    setBpmFromUi(dialBpmValue() + delta);
+  });
+
+  function syncBpmFromInputs() {
+    if (metroAccelOn.checked) {
+      metroCurrentBpm = clamp(parseInt(metroBpmStart.value, 10), 40, 240);
+      metroBpm.value = metroCurrentBpm;
+      metroBpmNum.value = metroCurrentBpm;
+    } else {
+      metroCurrentBpm = clamp(parseInt(metroBpm.value, 10), 40, 240);
+      metroBpmNum.value = metroCurrentBpm;
+    }
+    updateMetroDisplay();
+    updateBpmDialVisual();
+  }
+
+  function clamp(n, a, b) {
+    return Math.max(a, Math.min(b, n));
+  }
+
+  function updateMetroDisplay() {
+    const bpb = beatsPerBar();
+    const beatInBar = currentBeat < 1 ? 1 : ((currentBeat - 1) % bpb) + 1;
+    const barNum = currentBeat < 1 ? 1 : Math.floor((currentBeat - 1) / bpb) + 1;
+    metroDisplay.innerHTML = metroCurrentBpm + '<span> BPM · compás ' + beatInBar + '/' + bpb + ' · bar ' + barNum + '</span>';
+  }
+
+  metroBpm.addEventListener('input', () => {
+    if (!metroAccelOn.checked) {
+      metroBpmNum.value = metroBpm.value;
+      metroCurrentBpm = parseInt(metroBpm.value, 10);
+      updateMetroDisplay();
+      updateBpmDialVisual();
+    }
+  });
+
+  function syncBpmFromNumField() {
+    const raw = String(metroBpmNum.value).trim();
+    if (raw === '' || raw === '-') return;
+    const v = parseInt(raw, 10);
+    if (Number.isNaN(v) || v < 40 || v > 240) return;
+    metroBpm.value = v;
+    if (!metroAccelOn.checked) metroCurrentBpm = v;
+    updateMetroDisplay();
+    updateBpmDialVisual();
+  }
+
+  metroBpmNum.addEventListener('input', syncBpmFromNumField);
+
+  metroBpmNum.addEventListener('change', () => {
+    const v = clamp(parseInt(metroBpmNum.value, 10) || 100, 40, 240);
+    metroBpmNum.value = v;
+    metroBpm.value = v;
+    if (!metroAccelOn.checked) metroCurrentBpm = v;
+    updateMetroDisplay();
+    updateBpmDialVisual();
+  });
+
+  metroSig.addEventListener('change', updateMetroDisplay);
+
+  metroSkip.addEventListener('input', () => {
+    metroSkipVal.textContent = metroSkip.value + '%';
+  });
+
+  metroAccelOn.addEventListener('change', () => {
+    if (metroAccelOn.checked) {
+      metroCurrentBpm = clamp(parseInt(metroBpmStart.value, 10), 40, 240);
+      metroBpm.value = metroCurrentBpm;
+      metroBpmNum.value = metroCurrentBpm;
+    }
+    updateMetroDisplay();
+    updateBpmDialVisual();
+  });
+
+  function onMetroBpmStartInput() {
+    if (metroAccelOn.checked) {
+      metroCurrentBpm = clamp(parseInt(metroBpmStart.value, 10) || 80, 40, 240);
+      metroBpm.value = metroCurrentBpm;
+      metroBpmNum.value = metroCurrentBpm;
+      updateMetroDisplay();
+    }
+    updateBpmDialVisual();
+  }
+  metroBpmStart.addEventListener('input', onMetroBpmStartInput);
+  metroBpmStart.addEventListener('change', onMetroBpmStartInput);
+
+  function scheduleClick(time, accent) {
+    const ctx = getAudioContext();
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.connect(g);
+    g.connect(ctx.destination);
+    const f = accent === 'strong' ? 1200 : accent === 'weak' ? 880 : 1000;
+    osc.frequency.value = f;
+    osc.type = 'square';
+    const vol = accent === 'strong' ? 0.35 : 0.18;
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.exponentialRampToValueAtTime(vol, time + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
+    osc.start(time);
+    osc.stop(time + 0.06);
+  }
+
+  function accentForBeat(beatIndex) {
+    const bpb = beatsPerBar();
+    const pos = beatIndex % bpb;
+    if (pos === 0) return 'strong';
+    if (bpb === 6 && pos === 3) return 'weak';
+    return 'normal';
+  }
+
+  function schedulerTick() {
+    const ctx = getAudioContext();
+    const lookahead = 0.1;
+    while (nextNoteTime < ctx.currentTime + lookahead) {
+      const skipP = parseInt(metroSkip.value, 10) / 100;
+      const doClick = !(skipP > 0 && Math.random() < skipP);
+
+      const acc = accentForBeat(currentBeat);
+      const bpb = beatsPerBar();
+
+      if (metroAccelOn.checked) {
+        const stepEvery = parseInt(metroBarsStep.value, 10) || 4;
+        const delta = parseInt(metroBpmDelta.value, 10) || 2;
+        const end = clamp(parseInt(metroBpmEnd.value, 10), 40, 240);
+        if (currentBeat > 0 && currentBeat % bpb === 0) {
+          const barsElapsed = currentBeat / bpb;
+          if (barsElapsed > 0 && barsElapsed % stepEvery === 0) {
+            if (metroCurrentBpm < end)
+              metroCurrentBpm = Math.min(end, metroCurrentBpm + delta);
+            else if (metroCurrentBpm > end)
+              metroCurrentBpm = Math.max(end, metroCurrentBpm - delta);
+            metroBpm.value = metroCurrentBpm;
+            metroBpmNum.value = metroCurrentBpm;
+          }
+        }
+      }
+
+      if (doClick) scheduleClick(nextNoteTime, acc);
+
+      const secPerBeat = 60.0 / metroCurrentBpm;
+      nextNoteTime += secPerBeat;
+      currentBeat++;
+      updateMetroDisplay();
+    }
+  }
+
+  function setMetroToggleUi() {
+    metroToggle.textContent = metroRunning ? 'Detener' : 'Iniciar';
+    metroToggle.setAttribute('aria-pressed', metroRunning ? 'true' : 'false');
+    metroToggle.setAttribute('aria-label', metroRunning ? 'Detener metrónomo' : 'Iniciar metrónomo');
+  }
+
+  metroToggle.addEventListener('click', async () => {
+    await ensureAudioRunning();
+    if (!metroRunning) {
+      metroRunning = true;
+      const ctx = getAudioContext();
+      currentBeat = 0;
+      syncBpmFromInputs();
+      nextNoteTime = ctx.currentTime + 0.05;
+      metroInterval = setInterval(schedulerTick, 25);
+    } else {
+      metroRunning = false;
+      if (metroInterval) {
+        clearInterval(metroInterval);
+        metroInterval = null;
+      }
+    }
+    setMetroToggleUi();
+  });
+
+  btnTap.addEventListener('click', () => {
+    const now = performance.now();
+    taps.push(now);
+    if (taps.length > 5) taps.shift();
+    if (taps.length < 2) return;
+    let sum = 0;
+    for (let i = 1; i < taps.length; i++) sum += taps[i] - taps[i - 1];
+    const avg = sum / (taps.length - 1);
+    let bpm = Math.round(60000 / avg);
+    bpm = clamp(bpm, 40, 240);
+    metroAccelOn.checked = false;
+    metroBpm.value = bpm;
+    metroBpmNum.value = bpm;
+    metroCurrentBpm = bpm;
+    updateMetroDisplay();
+    updateBpmDialVisual();
+  });
+
+  updateBpmDialVisual();
+
+  /* --- Chord templates --- */
+  const INTERVALS = {
+    maj: [0, 4, 7],
+    min: [0, 3, 7],
+    dim: [0, 3, 6],
+    aug: [0, 4, 8],
+    sus2: [0, 2, 7],
+    sus4: [0, 5, 7],
+    maj7: [0, 4, 7, 11],
+    '7': [0, 4, 7, 10],
+    m7: [0, 3, 7, 10],
+    m7b5: [0, 3, 6, 10],
+    add9: [0, 2, 4, 7],
+    '9': [0, 4, 7, 10, 2],
+    m9: [0, 3, 7, 10, 2]
+  };
+
+  const ROMAN_SUFFIX = {
+    maj: '',
+    min: 'm',
+    dim: 'dim',
+    aug: 'aug',
+    sus2: 'sus2',
+    sus4: 'sus4',
+    maj7: 'maj7',
+    '7': '7',
+    m7: 'm7',
+    m7b5: 'm7b5',
+    add9: 'add9',
+    '9': '9',
+    m9: 'm9'
+  };
+
+  const chordList = [];
+
+  function buildChordTemplates() {
+    chordList.length = 0;
+    const roots = NOTE_NAMES;
+    for (let r = 0; r < 12; r++) {
+      for (const type of Object.keys(INTERVALS)) {
+        const t = new Array(12).fill(0);
+        INTERVALS[type].forEach(iv => t[(iv + r) % 12] += 1);
+        const label = roots[r] + (ROMAN_SUFFIX[type] || '');
+        chordList.push({ label, type, root: r, template: t });
+      }
+    }
+  }
+
+  buildChordTemplates();
+
+  function normalize(vec) {
+    let s = 0;
+    for (let i = 0; i < vec.length; i++) s += vec[i] * vec[i];
+    s = Math.sqrt(s) || 1;
+    return vec.map(v => v / s);
+  }
+
+  function dot(a, b) {
+    let s = 0;
+    for (let i = 0; i < 12; i++) s += a[i] * b[i];
+    return s;
+  }
+
+  function computeChroma() {
+    const an = ensureAnalyser();
+    const binCount = an.frequencyBinCount;
+    const freqs = new Uint8Array(binCount);
+    an.getByteFrequencyData(freqs);
+    const ctx = getAudioContext();
+    const nyquist = ctx.sampleRate / 2;
+    const chroma = new Array(12).fill(0);
+    for (let i = 0; i < binCount; i++) {
+      const f = (i / binCount) * nyquist;
+      if (f < 80 || f > 5000) continue;
+      const mag = freqs[i] / 255;
+      if (mag < 0.02) continue;
+      const midi = 69 + 12 * Math.log2(f / A4);
+      const pc = ((Math.round(midi) % 12) + 12) % 12;
+      chroma[pc] += mag;
+    }
+    return normalize(chroma);
+  }
+
+  function matchChords(chroma) {
+    const scores = chordList.map(c => ({ ...c, score: dot(chroma, normalize(c.template)) }));
+    scores.sort((a, b) => b.score - a.score);
+    return scores;
+  }
+
+  const btnMicChords = document.getElementById('btn-mic-chords');
+  const btnStopChords = document.getElementById('btn-stop-chords');
+  const chordsMsg = document.getElementById('chords-msg');
+  const chordMain = document.getElementById('chord-main');
+  const chordVariants = document.getElementById('chord-variants');
+  const confBar = document.getElementById('conf-bar');
+
+  function chordFrame() {
+    const chroma = computeChroma();
+    const ranked = matchChords(chroma);
+    const top = ranked[0];
+    const rest = ranked.slice(1, 6);
+    chordMain.textContent = top.label;
+    const sumTop = ranked.slice(0, 5).reduce((a, c) => a + Math.max(0, c.score), 0) || 1;
+    const conf = Math.max(0, Math.min(100, (top.score / sumTop) * 100));
+    confBar.style.width = conf + '%';
+
+    chordVariants.innerHTML = '';
+    ranked.slice(0, 5).forEach((c, i) => {
+      const pct = Math.round((Math.max(0, c.score) / sumTop) * 100);
+      const li = document.createElement('li');
+      li.innerHTML = '<span>' + c.label + '</span><span>' + pct + '%</span>';
+      chordVariants.appendChild(li);
+    });
+
+    chordRAF = requestAnimationFrame(chordFrame);
+  }
+
+  btnMicChords.addEventListener('click', async () => {
+    chordsMsg.textContent = '';
+    chordsMsg.classList.remove('error', 'ok');
+    btnMicChords.disabled = true;
+    btnMicChords.setAttribute('aria-busy', 'true');
+    btnMicChords.textContent = 'Conectando…';
+    try {
+      chordsWantsMic = true;
+      await ensureMicPipeline();
+      ensureAnalyser().fftSize = 4096;
+      await ensureAudioRunning();
+      if (chordRAF) cancelAnimationFrame(chordRAF);
+      chordRAF = requestAnimationFrame(chordFrame);
+      btnMicChords.textContent = LABEL_MIC_ON;
+      btnMicChords.disabled = true;
+      btnMicChords.removeAttribute('aria-busy');
+      btnStopChords.disabled = false;
+      chordsMsg.textContent = 'Escuchando. Pulsa Detener para parar.';
+      chordsMsg.classList.add('ok');
+    } catch (e) {
+      chordsWantsMic = false;
+      teardownMicIfIdle();
+      btnMicChords.textContent = LABEL_MIC_ON;
+      btnMicChords.disabled = false;
+      btnMicChords.removeAttribute('aria-busy');
+      chordsMsg.textContent = micFriendlyError(e);
+      chordsMsg.classList.add('error');
+    }
+  });
+
+  btnStopChords.addEventListener('click', () => {
+    if (chordRAF) {
+      cancelAnimationFrame(chordRAF);
+      chordRAF = null;
+    }
+    chordMain.textContent = '—';
+    chordVariants.innerHTML = '';
+    confBar.style.width = '0%';
+    btnMicChords.disabled = false;
+    btnMicChords.textContent = LABEL_MIC_ON;
+    btnMicChords.removeAttribute('aria-busy');
+    btnStopChords.disabled = true;
+    chordsMsg.textContent = '';
+    chordsMsg.classList.remove('error', 'ok');
+    chordsWantsMic = false;
+    teardownMicIfIdle();
+  });
+
+  try {
+    const saved = localStorage.getItem('warpTunerTab');
+    if (saved === 'metro' || saved === 'chords' || saved === 'tuner') showTab(saved);
+    else showTab('tuner');
+  } catch (err) {
+    showTab('tuner');
+  }
+  setMetroToggleUi();
+})();
+  </script>
+</body>
+</html>
