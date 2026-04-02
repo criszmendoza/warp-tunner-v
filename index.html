@@ -266,6 +266,42 @@
       margin-top: var(--space-1);
     }
 
+    button.readout {
+      display: block;
+      width: 100%;
+      margin: var(--space-3) 0;
+      padding: 0;
+      font: inherit;
+      color: inherit;
+      text-align: center;
+      background: transparent;
+      border: none;
+      appearance: none;
+      cursor: pointer;
+      transition: color 0.15s, text-shadow 0.2s;
+    }
+
+    button.readout:disabled {
+      cursor: default;
+      opacity: 1;
+    }
+
+    button.readout:not(:disabled):hover {
+      color: var(--pure);
+      text-shadow: 0 0 28px rgba(196, 30, 58, 0.35);
+    }
+
+    button.readout:not(:disabled):focus-visible {
+      outline: 2px solid var(--blood-glow);
+      outline-offset: 4px;
+    }
+
+    button.readout .readout-idle-hint {
+      color: var(--inert);
+      font-size: 0.8rem;
+      letter-spacing: 0.06em;
+    }
+
     .meter-wrap {
       height: 14px;
       background: var(--void);
@@ -385,6 +421,47 @@
       text-align: center;
       color: var(--pure);
       margin: var(--space-3) 0;
+    }
+
+    button.chord-main {
+      display: block;
+      width: 100%;
+      padding: 0;
+      font: inherit;
+      color: inherit;
+      background: transparent;
+      border: none;
+      appearance: none;
+      cursor: pointer;
+      transition: color 0.15s, text-shadow 0.2s;
+    }
+
+    button.chord-main:disabled {
+      cursor: default;
+      opacity: 1;
+    }
+
+    button.chord-main:not(:disabled):hover {
+      text-shadow: 0 0 28px rgba(196, 30, 58, 0.35);
+    }
+
+    button.chord-main:not(:disabled):focus-visible {
+      outline: 2px solid var(--blood-glow);
+      outline-offset: 4px;
+    }
+
+    .chord-main .chord-readout-hint {
+      display: block;
+      font-family: var(--font-ui);
+      font-size: 0.8rem;
+      font-weight: 400;
+      color: var(--inert);
+      letter-spacing: 0.06em;
+      margin-top: var(--space-2);
+    }
+
+    .chord-main .chord-readout-hint[hidden] {
+      display: none;
     }
 
     .confidence-bar {
@@ -623,9 +700,8 @@
         <h2>Cromático</h2>
         <fieldset class="group">
           <legend>Entrada</legend>
-          <p class="field-hint">Usa HTTPS o <code style="font-size:0.85em">localhost</code>. El navegador pedirá permiso para el micrófono una vez.</p>
+          <p class="field-hint">Usa HTTPS o <code style="font-size:0.85em">localhost</code>. Toca el medidor de nota para escuchar; el navegador pedirá el micrófono solo cuando lo necesites.</p>
           <div class="btn-row">
-            <button type="button" class="primary" id="btn-mic-tuner" aria-describedby="tuner-msg">Activar micrófono</button>
             <button type="button" class="ghost" id="btn-stop-tuner" disabled aria-label="Detener el afinador y liberar el micrófono">Detener</button>
           </div>
           <p id="tuner-msg" class="status-msg" role="status" aria-live="polite"></p>
@@ -637,7 +713,7 @@
             <select id="preset-select" aria-label="Preset de afinación"></select>
           </label>
         </fieldset>
-        <div class="readout" id="tuner-readout" aria-live="polite">—<small>Nota · cents</small></div>
+        <button type="button" class="readout" id="tuner-readout" aria-live="polite" aria-describedby="tuner-msg" aria-label="Iniciar afinador con el micrófono">—<small class="readout-idle-hint">Toca para escuchar</small></button>
         <div class="tuner-gauge-wrap" aria-hidden="true">
           <div class="tuner-gauge" id="tuner-gauge">
             <svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">
@@ -752,15 +828,14 @@
         <h2>Reconocimiento</h2>
         <fieldset class="group">
           <legend>Entrada</legend>
-          <p class="field-hint">Mismo permiso que el afinador: si ya lo concediste, se reutiliza sin volver a preguntar.</p>
+          <p class="field-hint">Mismo permiso que el afinador: si ya lo concediste, se reutiliza. Toca el acorde mostrado para empezar a escuchar.</p>
           <div class="btn-row">
-            <button type="button" class="primary" id="btn-mic-chords" aria-describedby="chords-msg">Activar micrófono</button>
             <button type="button" class="ghost" id="btn-stop-chords" disabled aria-label="Detener reconocimiento de acordes">Detener</button>
           </div>
           <p id="chords-msg" class="status-msg" role="status" aria-live="polite"></p>
         </fieldset>
         <div class="confidence-bar" aria-hidden="true"><div id="conf-bar"></div></div>
-        <div class="chord-main" id="chord-main" aria-live="polite">—</div>
+        <button type="button" class="chord-main" id="chord-main" aria-live="polite" aria-describedby="chords-msg" aria-label="Iniciar reconocimiento de acordes con el micrófono"><span id="chord-name-readout">—</span><span class="chord-readout-hint" id="chord-readout-hint">Toca para reconocer</span></button>
         <h2 style="margin-top:var(--space-4)">Variantes</h2>
         <ul class="variants" id="chord-variants"></ul>
         <p class="hint">Detección por croma; ruido y voicings afectan el resultado. La confianza resume la claridad relativa.</p>
@@ -1019,10 +1094,11 @@
   rebuildStringsGrid();
 
   /* --- Tuner loop --- */
-  const btnMicTuner = document.getElementById('btn-mic-tuner');
   const btnStopTuner = document.getElementById('btn-stop-tuner');
   const tunerMsg = document.getElementById('tuner-msg');
   const tunerReadout = document.getElementById('tuner-readout');
+  const TUNER_READOUT_IDLE = '—<small class="readout-idle-hint">Toca para escuchar</small>';
+  const TUNER_READOUT_WAIT = '…<small>Conectando</small>';
   const meterFill = document.getElementById('meter-fill');
   const centsLabel = document.getElementById('cents-label');
   const tunerNeedleG = document.getElementById('tuner-needle-g');
@@ -1092,6 +1168,7 @@
 
     if (freq < 0) {
       tunerReadout.innerHTML = '—<small>Nota · cents</small>';
+      tunerReadout.setAttribute('aria-label', 'Sin tono estable; sigue tocando');
       centsLabel.textContent = 'Desviación: — cents';
       meterFill.style.transform = 'scaleX(0)';
       meterFill.classList.remove('negative');
@@ -1116,6 +1193,7 @@
 
     const sign = cents >= 0 ? '+' : '';
     tunerReadout.innerHTML = noteName + '<small>detectada · ref. cuerda ' + (6 - near) + 'ª</small>';
+    tunerReadout.setAttribute('aria-label', noteName + ', referencia cuerda ' + (6 - near) + 'ª');
     centsLabel.textContent = 'Desviación respecto a ' + noteLabelFromMidi(targetMidi) + ': ' + sign + cents.toFixed(1) + ' cents';
 
     const clamped = Math.max(-50, Math.min(50, cents));
@@ -1143,35 +1221,40 @@
     tunerRAF = requestAnimationFrame(tunerFrame);
   }
 
-  const LABEL_MIC_ON = 'Activar micrófono';
-
-  btnMicTuner.addEventListener('click', async () => {
+  async function startTunerMic() {
     tunerMsg.textContent = '';
     tunerMsg.classList.remove('error', 'ok');
-    btnMicTuner.disabled = true;
-    btnMicTuner.setAttribute('aria-busy', 'true');
-    btnMicTuner.textContent = 'Conectando…';
+    tunerReadout.disabled = true;
+    tunerReadout.setAttribute('aria-busy', 'true');
+    tunerReadout.setAttribute('aria-label', 'Conectando el micrófono');
+    tunerReadout.innerHTML = TUNER_READOUT_WAIT;
     try {
       tunerWantsMic = true;
       await ensureMicPipeline();
       await ensureAudioRunning();
       if (tunerRAF) cancelAnimationFrame(tunerRAF);
       tunerRAF = requestAnimationFrame(tunerFrame);
-      btnMicTuner.textContent = LABEL_MIC_ON;
-      btnMicTuner.disabled = true;
-      btnMicTuner.removeAttribute('aria-busy');
+      tunerReadout.disabled = true;
+      tunerReadout.removeAttribute('aria-busy');
+      tunerReadout.setAttribute('aria-label', 'Afinador activo; pulsa Detener para liberar el micrófono');
       btnStopTuner.disabled = false;
-      tunerMsg.textContent = 'Micrófono activo. Pulsa Detener cuando termines.';
+      tunerMsg.textContent = 'Escuchando. Pulsa Detener cuando termines.';
       tunerMsg.classList.add('ok');
     } catch (e) {
       tunerWantsMic = false;
       teardownMicIfIdle();
-      btnMicTuner.textContent = LABEL_MIC_ON;
-      btnMicTuner.disabled = false;
-      btnMicTuner.removeAttribute('aria-busy');
+      tunerReadout.innerHTML = TUNER_READOUT_IDLE;
+      tunerReadout.disabled = false;
+      tunerReadout.removeAttribute('aria-busy');
+      tunerReadout.setAttribute('aria-label', 'Iniciar afinador con el micrófono');
       tunerMsg.textContent = micFriendlyError(e);
       tunerMsg.classList.add('error');
     }
+  }
+
+  tunerReadout.addEventListener('click', () => {
+    if (tunerReadout.disabled) return;
+    startTunerMic();
   });
 
   btnStopTuner.addEventListener('click', () => {
@@ -1181,13 +1264,13 @@
     }
     tunerWantsMic = false;
     teardownMicIfIdle();
-    btnMicTuner.disabled = false;
-    btnMicTuner.textContent = LABEL_MIC_ON;
-    btnMicTuner.removeAttribute('aria-busy');
+    tunerReadout.disabled = false;
+    tunerReadout.removeAttribute('aria-busy');
+    tunerReadout.setAttribute('aria-label', 'Iniciar afinador con el micrófono');
+    tunerReadout.innerHTML = TUNER_READOUT_IDLE;
     btnStopTuner.disabled = true;
     tunerMsg.textContent = '';
     tunerMsg.classList.remove('error', 'ok');
-    tunerReadout.innerHTML = '—<small>Nota · cents</small>';
     centsLabel.textContent = 'Desviación: — cents';
     meterFill.style.transform = 'scaleX(0)';
     stringEls.forEach(el => el.classList.remove('active', 'tuned', 'warn', 'bad'));
@@ -1619,10 +1702,11 @@
     return scores;
   }
 
-  const btnMicChords = document.getElementById('btn-mic-chords');
   const btnStopChords = document.getElementById('btn-stop-chords');
   const chordsMsg = document.getElementById('chords-msg');
   const chordMain = document.getElementById('chord-main');
+  const chordNameReadout = document.getElementById('chord-name-readout');
+  const chordReadoutHint = document.getElementById('chord-readout-hint');
   const chordVariants = document.getElementById('chord-variants');
   const confBar = document.getElementById('conf-bar');
 
@@ -1631,7 +1715,8 @@
     const ranked = matchChords(chroma);
     const top = ranked[0];
     const rest = ranked.slice(1, 6);
-    chordMain.textContent = top.label;
+    chordNameReadout.textContent = top.label;
+    chordMain.setAttribute('aria-label', 'Acorde detectado: ' + top.label);
     const sumTop = ranked.slice(0, 5).reduce((a, c) => a + Math.max(0, c.score), 0) || 1;
     const conf = Math.max(0, Math.min(100, (top.score / sumTop) * 100));
     confBar.style.width = conf + '%';
@@ -1647,12 +1732,14 @@
     chordRAF = requestAnimationFrame(chordFrame);
   }
 
-  btnMicChords.addEventListener('click', async () => {
+  async function startChordsMic() {
     chordsMsg.textContent = '';
     chordsMsg.classList.remove('error', 'ok');
-    btnMicChords.disabled = true;
-    btnMicChords.setAttribute('aria-busy', 'true');
-    btnMicChords.textContent = 'Conectando…';
+    chordMain.disabled = true;
+    chordMain.setAttribute('aria-busy', 'true');
+    chordMain.setAttribute('aria-label', 'Conectando el micrófono');
+    chordNameReadout.textContent = '…';
+    chordReadoutHint.hidden = true;
     try {
       chordsWantsMic = true;
       await ensureMicPipeline();
@@ -1660,21 +1747,28 @@
       await ensureAudioRunning();
       if (chordRAF) cancelAnimationFrame(chordRAF);
       chordRAF = requestAnimationFrame(chordFrame);
-      btnMicChords.textContent = LABEL_MIC_ON;
-      btnMicChords.disabled = true;
-      btnMicChords.removeAttribute('aria-busy');
+      chordMain.disabled = true;
+      chordMain.removeAttribute('aria-busy');
+      chordMain.setAttribute('aria-label', 'Reconocimiento activo; pulsa Detener para parar');
       btnStopChords.disabled = false;
       chordsMsg.textContent = 'Escuchando. Pulsa Detener para parar.';
       chordsMsg.classList.add('ok');
     } catch (e) {
       chordsWantsMic = false;
       teardownMicIfIdle();
-      btnMicChords.textContent = LABEL_MIC_ON;
-      btnMicChords.disabled = false;
-      btnMicChords.removeAttribute('aria-busy');
+      chordNameReadout.textContent = '—';
+      chordReadoutHint.hidden = false;
+      chordMain.disabled = false;
+      chordMain.removeAttribute('aria-busy');
+      chordMain.setAttribute('aria-label', 'Iniciar reconocimiento de acordes con el micrófono');
       chordsMsg.textContent = micFriendlyError(e);
       chordsMsg.classList.add('error');
     }
+  }
+
+  chordMain.addEventListener('click', () => {
+    if (chordMain.disabled) return;
+    startChordsMic();
   });
 
   btnStopChords.addEventListener('click', () => {
@@ -1682,12 +1776,13 @@
       cancelAnimationFrame(chordRAF);
       chordRAF = null;
     }
-    chordMain.textContent = '—';
+    chordNameReadout.textContent = '—';
+    chordReadoutHint.hidden = false;
+    chordMain.setAttribute('aria-label', 'Iniciar reconocimiento de acordes con el micrófono');
     chordVariants.innerHTML = '';
     confBar.style.width = '0%';
-    btnMicChords.disabled = false;
-    btnMicChords.textContent = LABEL_MIC_ON;
-    btnMicChords.removeAttribute('aria-busy');
+    chordMain.disabled = false;
+    chordMain.removeAttribute('aria-busy');
     btnStopChords.disabled = true;
     chordsMsg.textContent = '';
     chordsMsg.classList.remove('error', 'ok');
